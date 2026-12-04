@@ -23,7 +23,7 @@ permissions:
 
 env:
   AWS_REGION: ap-southeast-1
-  PYTHON_VERSION: '3.12'
+  PYTHON_VERSION: '3.14'
 
 concurrency:
   group: sam-${{ github.ref }}

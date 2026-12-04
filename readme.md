@@ -69,7 +69,7 @@ The script runs `sam build` + `sam deploy`, writes `frontend/config.js` with the
 | Resource | Name |
 |---|---|
 | DynamoDB | `Students-<stage>` (on-demand, retained on stack delete) |
-| Lambda | `create_student-<stage>`, `get_student-<stage>`, `update_student-<stage>`, `delete_student-<stage>` (Python 3.12) |
+| Lambda | `create_student-<stage>`, `get_student-<stage>`, `update_student-<stage>`, `delete_student-<stage>` (Python 3.14) |
 | API Gateway | `StudentAPI-<stage>`, stage `<stage>` |
 | S3 | auto-named bucket with static website hosting |
 
