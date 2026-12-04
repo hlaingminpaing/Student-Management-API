@@ -51,6 +51,32 @@ student-registration/
 
 ## Setup and Deployment
 
+### Option A: Deploy everything with AWS SAM (recommended)
+`template.yaml` creates the DynamoDB table, the four Lambda functions, the API Gateway REST API (with CORS) and the S3 website bucket.
+
+Prerequisites: [AWS SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html) and AWS CLI with credentials.
+
+```powershell
+.\deploy.ps1            # Windows - deploys the dev stack
+.\deploy.ps1 -Env prod  # prod stack
+```
+```bash
+./deploy.sh             # macOS/Linux - dev
+./deploy.sh prod
+```
+The script runs `sam build` + `sam deploy`, writes `frontend/config.js` with the new API URL, and syncs `frontend/` to the bucket. It prints the API endpoint and the website URL at the end.
+
+| Resource | Name |
+|---|---|
+| DynamoDB | `Students-<stage>` (on-demand, retained on stack delete) |
+| Lambda | `create_student-<stage>`, `get_student-<stage>`, `update_student-<stage>`, `delete_student-<stage>` (Python 3.12) |
+| API Gateway | `StudentAPI-<stage>`, stage `<stage>` |
+| S3 | auto-named bucket with static website hosting |
+
+To remove: empty the bucket (`aws s3 rm s3://<bucket> --recursive`), then `sam delete --stack-name student-management-dev`.
+
+### Option B: Manual setup (console)
+
 ### 1. DynamoDB Table
 Create a DynamoDB table named `Students`:
 ```bash

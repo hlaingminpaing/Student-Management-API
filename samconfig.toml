@@ -1,0 +1,27 @@
+version = 0.1
+
+[default.global.parameters]
+stack_name = "student-management-dev"
+
+[default.build.parameters]
+cached = true
+parallel = true
+
+[default.deploy.parameters]
+region = "ap-southeast-1"
+capabilities = "CAPABILITY_IAM"
+resolve_s3 = true
+confirm_changeset = false
+fail_on_empty_changeset = false
+parameter_overrides = "StageName=dev"
+
+[prod.global.parameters]
+stack_name = "student-management-prod"
+
+[prod.deploy.parameters]
+region = "ap-southeast-1"
+capabilities = "CAPABILITY_IAM"
+resolve_s3 = true
+confirm_changeset = true
+fail_on_empty_changeset = false
+parameter_overrides = "StageName=prod"

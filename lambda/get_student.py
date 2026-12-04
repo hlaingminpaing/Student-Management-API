@@ -1,8 +1,17 @@
 import json
+import os
 import boto3
+from decimal import Decimal
 
 dynamodb = boto3.resource('dynamodb')
-table = dynamodb.Table('Students')
+table = dynamodb.Table(os.environ.get('TABLE_NAME', 'Students'))
+
+# Helper function to handle Decimal serialization
+def decimal_default(obj):
+    if isinstance(obj, Decimal):
+        # Convert to int if it's a whole number, else float
+        return int(obj) if obj % 1 == 0 else float(obj)
+    raise TypeError
 
 def lambda_handler(event, context):
     print("Event:", json.dumps(event))
@@ -13,7 +22,7 @@ def lambda_handler(event, context):
                 'headers': {
                     'Access-Control-Allow-Origin': '*',
                     'Access-Control-Allow-Headers': 'Content-Type',
-                    'Access-Control-Allow-Methods': 'OPTIONS,DELETE'
+                    'Access-Control-Allow-Methods': 'OPTIONS,GET'
                 },
                 'body': json.dumps({'error': "Missing 'id' in path parameters"})
             }
@@ -26,20 +35,19 @@ def lambda_handler(event, context):
                 'headers': {
                     'Access-Control-Allow-Origin': '*',
                     'Access-Control-Allow-Headers': 'Content-Type',
-                    'Access-Control-Allow-Methods': 'OPTIONS,DELETE'
+                    'Access-Control-Allow-Methods': 'OPTIONS,GET'
                 },
                 'body': json.dumps({'error': f"Student with ID {student_id} not found"})
             }
 
-        table.delete_item(Key={'StudentID': student_id})
         return {
             'statusCode': 200,
             'headers': {
                 'Access-Control-Allow-Origin': '*',
                 'Access-Control-Allow-Headers': 'Content-Type',
-                'Access-Control-Allow-Methods': 'OPTIONS,DELETE'
+                'Access-Control-Allow-Methods': 'OPTIONS,GET'
             },
-            'body': json.dumps({'message': 'Student deleted successfully'})
+            'body': json.dumps(response['Item'], default=decimal_default)
         }
     except Exception as e:
         return {
@@ -47,7 +55,7 @@ def lambda_handler(event, context):
             'headers': {
                 'Access-Control-Allow-Origin': '*',
                 'Access-Control-Allow-Headers': 'Content-Type',
-                'Access-Control-Allow-Methods': 'OPTIONS,DELETE'
+                'Access-Control-Allow-Methods': 'OPTIONS,GET'
             },
             'body': json.dumps({'error': str(e)})
         }

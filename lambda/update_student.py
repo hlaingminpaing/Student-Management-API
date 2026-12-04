@@ -1,9 +1,10 @@
 import json
+import os
 import boto3
 from decimal import Decimal
 
 dynamodb = boto3.resource('dynamodb')
-table = dynamodb.Table('Students')
+table = dynamodb.Table(os.environ.get('TABLE_NAME', 'Students'))
 
 def lambda_handler(event, context):
     print("Event:", json.dumps(event))
