@@ -75,6 +75,27 @@ The script runs `sam build` + `sam deploy`, writes `frontend/config.js` with the
 
 To remove: empty the bucket (`aws s3 rm s3://<bucket> --recursive`), then `sam delete --stack-name student-management-dev`.
 
+### CI/CD with GitHub Actions
+`.github/workflows/sam-deploy.yml` lints and builds on every push and PR, then deploys:
+
+| Trigger | Deploys |
+|---|---|
+| push to `dev-sam` | dev stack (`student-management-dev`) |
+| push to `main` | prod stack (`student-management-prod`) |
+| pull request | validate + build only |
+| manual (*Run workflow*) | choose dev or prod |
+
+One-time setup:
+1. Create the deploy role (GitHub OIDC, no long-lived keys):
+   ```bash
+   aws cloudformation deploy --template-file infra/github-oidc-role.yaml \
+     --stack-name github-oidc-student-management \
+     --capabilities CAPABILITY_NAMED_IAM --region ap-southeast-1
+   ```
+   If your account already has the GitHub OIDC provider, add `--parameter-overrides CreateOIDCProvider=false`.
+2. Copy the `RoleArn` output into a repo secret named **`AWS_ROLE_ARN`** (Settings > Secrets and variables > Actions).
+3. Create GitHub Environments **`dev`** and **`prod`** (Settings > Environments). Add required reviewers on `prod` if you want manual approval.
+
 ### Option B: Manual setup (console)
 
 ### 1. DynamoDB Table

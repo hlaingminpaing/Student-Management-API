@@ -1,0 +1,108 @@
+name: SAM CI/CD
+
+# dev-sam  -> deploys the dev stack   (samconfig [default], stage "dev")
+# main     -> deploys the prod stack  (samconfig [prod],    stage "prod")
+# PRs      -> validate + build only, no deploy
+on:
+  push:
+    branches: [main, dev-sam]
+    paths-ignore: ['**.md']
+  pull_request:
+    branches: [main, dev-sam]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to deploy
+        type: choice
+        options: [dev, prod]
+        default: dev
+
+permissions:
+  id-token: write   # OIDC -> AWS
+  contents: read
+
+env:
+  AWS_REGION: ap-southeast-1
+  PYTHON_VERSION: '3.12'
+
+concurrency:
+  group: sam-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate & build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - uses: aws-actions/setup-sam@v2
+        with:
+          use-installer: true
+
+      - name: Lint template
+        run: |
+          pip install cfn-lint
+          cfn-lint template.yaml
+
+      - name: Check Lambda code compiles
+        run: python -m py_compile lambda/*.py
+
+      - name: SAM build
+        run: sam build
+
+  deploy:
+    name: Deploy (${{ needs.resolve.outputs.env }})
+    needs: [validate, resolve]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: ${{ needs.resolve.outputs.env }}   # GitHub Environment: add approvals for prod here
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - uses: aws-actions/setup-sam@v2
+        with:
+          use-installer: true
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Build, deploy stack and publish frontend
+        run: bash ./deploy.sh "${{ needs.resolve.outputs.config_env }}" | tee deploy.log
+
+      - name: Summary
+        run: |
+          echo "### Deployed \`${{ needs.resolve.outputs.env }}\`" >> "$GITHUB_STEP_SUMMARY"
+          grep -E "API endpoint|Frontend URL" deploy.log | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY"
+
+  resolve:
+    name: Resolve environment
+    runs-on: ubuntu-latest
+    outputs:
+      env: ${{ steps.pick.outputs.env }}
+      config_env: ${{ steps.pick.outputs.config_env }}
+    steps:
+      - id: pick
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            ENV="${{ inputs.environment }}"
+          elif [ "${{ github.ref_name }}" = "main" ]; then
+            ENV=prod
+          else
+            ENV=dev
+          fi
+          # samconfig.toml uses [default] for dev
+          if [ "$ENV" = "dev" ]; then CFG=default; else CFG=$ENV; fi
+          echo "env=$ENV" >> "$GITHUB_OUTPUT"
+          echo "config_env=$CFG" >> "$GITHUB_OUTPUT"

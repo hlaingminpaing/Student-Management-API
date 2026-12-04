@@ -6,7 +6,8 @@ ENV="${1:-default}"
 cd "$(dirname "$0")"
 
 sam build
-sam deploy --config-env "$ENV"
+# In CI (GitHub Actions sets CI=true) never wait for interactive changeset confirmation
+sam deploy --config-env "$ENV" ${CI:+--no-confirm-changeset --no-progressbar}
 
 STACK=$(python3 -c "import tomllib,sys;c=tomllib.load(open('samconfig.toml','rb'));print(c['$ENV']['global']['parameters']['stack_name'])")
 REGION=$(python3 -c "import tomllib;c=tomllib.load(open('samconfig.toml','rb'));print(c['$ENV']['deploy']['parameters']['region'])")

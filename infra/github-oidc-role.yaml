@@ -1,0 +1,116 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  One-time bootstrap: IAM role that GitHub Actions assumes via OIDC to deploy
+  the Student Management SAM stacks. Deploy once per AWS account:
+    aws cloudformation deploy --template-file infra/github-oidc-role.yaml \
+      --stack-name github-oidc-student-management --capabilities CAPABILITY_NAMED_IAM \
+      --region ap-southeast-1
+  Then copy the RoleArn output into the GitHub secret AWS_ROLE_ARN.
+
+Parameters:
+  GitHubOrg:
+    Type: String
+    Default: hlaingminpaing
+  RepoName:
+    Type: String
+    Default: Student-Management-API
+  CreateOIDCProvider:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+    Description: Set to false if token.actions.githubusercontent.com already exists in this account.
+
+Conditions:
+  CreateProvider: !Equals [!Ref CreateOIDCProvider, 'true']
+
+Resources:
+  GitHubOIDCProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: CreateProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+      ThumbprintList: [6938fd4d98bab03faadb97b34396831e3780aea1]
+
+  GitHubDeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: github-actions-student-management-deploy
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If
+                - CreateProvider
+                - !Ref GitHubOIDCProvider
+                - !Sub 'arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com'
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+              StringLike:
+                token.actions.githubusercontent.com:sub:
+                  - !Sub 'repo:${GitHubOrg}/${RepoName}:ref:refs/heads/main'
+                  - !Sub 'repo:${GitHubOrg}/${RepoName}:ref:refs/heads/dev-sam'
+                  - !Sub 'repo:${GitHubOrg}/${RepoName}:environment:*'
+      Policies:
+        - PolicyName: sam-deploy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: CloudFormation
+                Effect: Allow
+                Action: cloudformation:*
+                Resource:
+                  - !Sub 'arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/student-management-*/*'
+                  - !Sub 'arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/aws-sam-cli-managed-default/*'
+                  - !Sub 'arn:aws:cloudformation:${AWS::Region}:aws:transform/Serverless-2016-10-31'
+              - Sid: CloudFormationRead
+                Effect: Allow
+                Action:
+                  - cloudformation:ValidateTemplate
+                  - cloudformation:GetTemplateSummary
+                  - cloudformation:ListStacks
+                Resource: '*'
+              - Sid: S3
+                Effect: Allow
+                Action: s3:*
+                Resource:
+                  - 'arn:aws:s3:::student-management-*'
+                  - 'arn:aws:s3:::student-management-*/*'
+                  - 'arn:aws:s3:::aws-sam-cli-managed-default-*'
+                  - 'arn:aws:s3:::aws-sam-cli-managed-default-*/*'
+              - Sid: Lambda
+                Effect: Allow
+                Action: lambda:*
+                Resource: !Sub 'arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:*_student-*'
+              - Sid: ApiGateway
+                Effect: Allow
+                Action: apigateway:*
+                Resource: !Sub 'arn:aws:apigateway:${AWS::Region}::/*'
+              - Sid: DynamoDB
+                Effect: Allow
+                Action: dynamodb:*
+                Resource: !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/Students-*'
+              - Sid: IamForFunctionRoles
+                Effect: Allow
+                Action:
+                  - iam:GetRole
+                  - iam:CreateRole
+                  - iam:DeleteRole
+                  - iam:TagRole
+                  - iam:UntagRole
+                  - iam:PutRolePolicy
+                  - iam:GetRolePolicy
+                  - iam:DeleteRolePolicy
+                  - iam:AttachRolePolicy
+                  - iam:DetachRolePolicy
+                  - iam:PassRole
+                Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:role/student-management-*'
+
+Outputs:
+  RoleArn:
+    Description: Put this in the GitHub repo secret AWS_ROLE_ARN
+    Value: !GetAtt GitHubDeployRole.Arn
