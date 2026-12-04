@@ -86,7 +86,7 @@ To remove: empty the bucket (`aws s3 rm s3://<bucket> --recursive`), then `sam d
 | manual (*Run workflow*) | choose dev or prod |
 
 One-time setup:
-1. Create the deploy role (GitHub OIDC, no long-lived keys):
+1. Create the deploy role (GitHub OIDC, no long-lived keys). Full guide: [infra/README.md](infra/README.md)
    ```bash
    aws cloudformation deploy --template-file infra/github-oidc-role.yaml \
      --stack-name github-oidc-student-management \
