@@ -2,6 +2,7 @@ version = 0.1
 
 [default.global.parameters]
 stack_name = "student-management-dev"
+region = "ap-southeast-1"
 
 [default.build.parameters]
 cached = true
@@ -11,9 +12,12 @@ parallel = true
 region = "ap-southeast-1"
 capabilities = "CAPABILITY_IAM"
 resolve_s3 = true
-confirm_changeset = false
+confirm_changeset = true
 fail_on_empty_changeset = false
-parameter_overrides = "StageName=dev"
+parameter_overrides = "StageName=\"dev\" CorsAllowOrigin=\"*\""
+s3_prefix = "student-management-dev"
+profile = "default"
+image_repositories = []
 
 [prod.global.parameters]
 stack_name = "student-management-prod"
